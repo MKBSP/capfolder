@@ -1,4 +1,4 @@
 /testing-landing-page /  301
 /testing-landing-page/* /  301
-# Claude Desktop extension: the app's "latest" release has no .mcpb, so link here. Bump on each capfolder-v* release.
-/claude.mcpb https://github.com/MKBSP/capfolder/releases/download/capfolder-v0.1.2/capfolder.mcpb 302
+# Claude Desktop extension: the newest .mcpb. publish-capfolder.yml re-uploads it to the fixed claude-desktop release on every capfolder-v* tag.
+/claude.mcpb https://github.com/MKBSP/capfolder/releases/download/claude-desktop/capfolder.mcpb 302

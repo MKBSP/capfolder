@@ -40,3 +40,6 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "$TAG" --notes "capfolder npm package and the Claude Desktop extension (capfolder.mcpb)."
           gh release upload "$TAG" packages/capfolder/capfolder.mcpb --clobber
+          # capfolder.com/claude.mcpb points at this fixed release, so the link always gets the newest extension
+          gh release view claude-desktop >/dev/null 2>&1 || gh release create claude-desktop --latest=false --title "Claude Desktop extension" --notes "Always the newest capfolder.mcpb. capfolder.com/claude.mcpb downloads it."
+          gh release upload claude-desktop packages/capfolder/capfolder.mcpb --clobber
