@@ -770,7 +770,7 @@ a.art:hover{border-color:#C9DECF;transform:translateY(-2px);box-shadow:0 18px 30
     { tag: "Unicorn", val: "$1B", foot: "The records were right from day one.", own: { jobs: 21.1, woz: 15.8, pool: 6, cfo: 4.2, bill: 3.4, seed: 16.8, a: 17.7, b: 15 },
       rows: [["jobs", "Steve Jobs", "Common"], ["woz", "Steve Wozniak", "Common"], ["pool+cfo", "Team", "options"], ["bill+seed", "SAFE investors", "Preferred"], ["a", "Series A", "Preferred"], ["b", "Series B", "Preferred"]] },
   ];
-  S.forEach((s, n) => { s.ms = n === S.length - 1 ? 5500 : 4000; });
+  S.forEach((s, n) => { s.ms = n === S.length - 1 ? 5500 : 3000; });
   var root = document.getElementById("grow");
   var chips = root.querySelectorAll(".chip");
   var segs = {}; root.querySelectorAll(".seg").forEach((c) => { segs[c.dataset.k] = c; });
