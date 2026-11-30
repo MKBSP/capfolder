@@ -38,5 +38,12 @@ pnpm dev:relay     # relay api + documenso via docker compose (added in M5)
 ## Launch posts
 Sharing articles (daily.dev, Indie Hackers, Substack, X, Reddit…) runs from the launch canvas. Read `docs/launch/canvas/README.md` first.
 
+## Google Cloud: the personal account only
+Capfolder's Google Cloud belongs to **madskbsp@gmail.com**, gcloud configuration `capfolder`. The default gcloud configuration is Mads's ComparaJá work account (mads.petersen@comparaja.pt). **Never** put Capfolder there.
+- Every gcloud/gsutil/bq command passes `--configuration=capfolder` (or starts with `CLOUDSDK_ACTIVE_CONFIG_NAME=capfolder`).
+- Never run `gcloud config configurations activate` or `gcloud auth application-default login`: both change what the work projects use.
+- Before any deploy, check that `gcloud config list --configuration=capfolder` shows madskbsp@gmail.com.
+- A hook (`~/.claude/hooks/gcloud-guard.sh`) blocks unpinned gcloud commands that mention capfolder.
+
 ## Marked items
 `[verify]` means a detail is not yet confirmed (an API flag, an endpoint name, an export column). Check the official docs or real files before relying on it, then remove the marker.
