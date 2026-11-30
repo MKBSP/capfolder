@@ -187,3 +187,16 @@ test("newer browsers' scrollIntoView returns a Promise: the panel doesn't treat 
     Element.prototype.scrollIntoView = orig;
   }
 });
+
+test("the panel's left edge resizes it (arrow keys here, drag in the app) and the width is remembered", async () => {
+  const fp = acmePlatform();
+  render(<App platform={fp.platform} />);
+  await userEvent.click(await screen.findByRole("button", { name: /Ask AI/ }));
+  const edge = await screen.findByRole("separator", { name: "Resize Ask AI" });
+  edge.focus();
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+  expect(screen.getByRole("complementary", { name: "Ask AI" })).toHaveStyle({ width: "420px" });
+  expect(settingsOf(fp).chat.width).toBe(420);
+  await userEvent.keyboard("{ArrowRight>9/}"); // never narrower than 300
+  expect(settingsOf(fp).chat.width).toBe(300);
+});

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useApp } from "../state";
 
-const RELEASES = "https://github.com/MKBSP/capfolder/releases";
+const MCPB = "https://capfolder.com/claude.mcpb";
 const TABS = [
   {
     id: "Claude Code",
@@ -90,15 +90,15 @@ export function ConnectAi() {
           </>
         ) : (
           <p style={{ margin: 0 }}>
-            Download capfolder.mcpb from{" "}
+            Download{" "}
             <a
-              href={RELEASES}
+              href={MCPB}
               onClick={(e) => {
                 e.preventDefault();
-                app.platform.openUrl(RELEASES).catch(() => {});
+                app.platform.openUrl(MCPB).catch(() => {});
               }}
             >
-              GitHub Releases
+              capfolder.mcpb
             </a>{" "}
             and double-click it.
           </p>

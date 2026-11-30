@@ -1,5 +1,12 @@
 // docs/18 · Ask AI: the header button and the collapsible side panel (like Gemini in Gmail).
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent as KeyEvent,
+  type PointerEvent as PtrEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { aiLabel, isCloud } from "../ai";
 import { askChat, type ChatMsg, type DraftCard, type GoTo, type Source } from "../chat";
 import { aiFor } from "../settings";
@@ -28,6 +35,8 @@ const FORM: Record<DraftCard["kind"], string> = {
   plan: "option pool form",
 };
 const ATTENTION_Q = "What needs my attention?";
+const MIN_W = 300;
+const MAX_LINES = 10; // the question box grows to this many lines, then scrolls
 const SUGGEST = [ATTENTION_Q, "Who has unvested options?", "Draft a SAFE"];
 
 /** After "Take me there": scroll the row into view and pulse it (the screen may still be rendering). */
@@ -91,7 +100,9 @@ function Panel({ onClose }: { onClose(): void }) {
   const thread = app.chat[root] ?? [];
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [width, setWidth] = useState(app.settings.chat.width ?? 380);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const ai = aiFor(app.settings, "chat"); // the default AI, unless Advanced picks another
   const cloudDocs = app.settings.chat.cloudDocs;
   const person =
@@ -101,6 +112,49 @@ function Panel({ onClose }: { onClose(): void }) {
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [thread.length, busy]);
+  // The question box fits its text up to MAX_LINES, then scrolls.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    const px = (v: string) => parseFloat(v) || 0;
+    const border = px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+    const max = (px(cs.lineHeight) || 22) * MAX_LINES + px(cs.paddingTop) + px(cs.paddingBottom);
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, max) + border}px`; // .inp is border-box
+    el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
+  }, [q]);
+
+  const clampW = (w: number) => Math.round(Math.min(Math.max(w, MIN_W), window.innerWidth * 0.7));
+  const saveW = (w: number) => app.setSettings((s) => ({ ...s, chat: { ...s.chat, width: w } }));
+  function drag(e: PtrEvent<HTMLDivElement>) {
+    const x0 = e.clientX;
+    const w0 = width;
+    let w = w0;
+    const move = (ev: PointerEvent) => {
+      w = clampW(w0 + x0 - ev.clientX);
+      setWidth(w);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      saveW(w);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  }
+  function nudge(e: KeyEvent<HTMLDivElement>) {
+    const step = e.key === "ArrowLeft" ? 20 : e.key === "ArrowRight" ? -20 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const w = clampW(width + step);
+    setWidth(w);
+    saveW(w);
+  }
 
   async function send(text: string) {
     const question = text.trim();
@@ -134,7 +188,18 @@ function Panel({ onClose }: { onClose(): void }) {
         : undefined;
 
   return (
-    <aside className="ask-panel" aria-label="Ask AI">
+    <aside className="ask-panel" aria-label="Ask AI" style={{ flexBasis: width, width }}>
+      {/* biome-ignore lint/a11y/useSemanticElements: a focusable, draggable splitter (WAI-ARIA window splitter); <hr> is not interactive */}
+      <div
+        className="ask-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize Ask AI"
+        aria-valuenow={width}
+        tabIndex={0}
+        onPointerDown={drag}
+        onKeyDown={nudge}
+      />
       <div className="ask-head">
         <b>✦ Ask AI</b>
         <span className="meta">
@@ -229,13 +294,22 @@ function Panel({ onClose }: { onClose(): void }) {
           send(q);
         }}
       >
-        <input
+        <textarea
+          ref={box}
           className="inp"
+          rows={1}
           aria-label="Ask a question"
           placeholder="Ask about your cap table, or tell it what to add…"
           value={q}
           disabled={!ai}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends, Shift+Enter starts a new line
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              send(q);
+            }
+          }}
         />
         <button type="submit" className="btn primary" disabled={busy || !q.trim()}>
           Send

@@ -24,6 +24,7 @@ export interface Settings {
   chat: {
     cloudDocs: boolean; // cloud AI may read document text (off: cap-table data only)
     open: boolean; // the Ask AI side panel
+    width?: number; // its width in px, dragged by its left edge (unset: 380)
   };
   ping: { installId: string; firstRunSent: boolean; last: string }; // docs/11, only used while telemetry is on
   updates: "auto" | "ask" | "off"; // F-38: auto downloads in the background; installing always waits for a restart

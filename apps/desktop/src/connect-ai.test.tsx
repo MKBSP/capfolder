@@ -29,11 +29,9 @@ test("Connect your AI shows each command, a Copy button, and ChatGPT as Coming",
     expect(writeText).toHaveBeenLastCalledWith(lines.join("\n"));
   }
   await userEvent.click(screen.getByRole("tab", { name: "Claude Desktop" }));
-  expect(screen.getByRole("tabpanel")).toHaveTextContent(
-    "Download capfolder.mcpb from GitHub Releases and double-click it.",
-  );
-  await userEvent.click(screen.getByRole("link", { name: "GitHub Releases" }));
-  expect(fp.opened).toEqual(["https://github.com/MKBSP/capfolder/releases"]);
+  expect(screen.getByRole("tabpanel")).toHaveTextContent("Download capfolder.mcpb and double-click it.");
+  await userEvent.click(screen.getByRole("link", { name: "capfolder.mcpb" }));
+  expect(fp.opened).toEqual(["https://capfolder.com/claude.mcpb"]);
   expect(screen.getByRole("region", { name: "Connect your AI" })).not.toHaveTextContent(/MCP server/i);
 });
 
@@ -66,7 +64,7 @@ test("a failed link open is handled, not left as an unhandled rejection", async 
   render(<App platform={fp.platform} />);
   await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
   await userEvent.click(screen.getByRole("tab", { name: "Claude Desktop" }));
-  await userEvent.click(screen.getByRole("link", { name: "GitHub Releases" }));
+  await userEvent.click(screen.getByRole("link", { name: "capfolder.mcpb" }));
   await new Promise((r) => setTimeout(r, 50)); // an unhandled rejection would be reported by vitest as an error
-  expect(openUrl).toHaveBeenCalledWith("https://github.com/MKBSP/capfolder/releases");
+  expect(openUrl).toHaveBeenCalledWith("https://capfolder.com/claude.mcpb");
 });
