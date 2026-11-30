@@ -11,6 +11,14 @@
 <title>Capfolder — The free cap table app, from first idea to first raise</title>
 <meta name="description" content="Free, open-source cap table app for early-stage founders: split equity with your cofounders, issue your first SAFE, get it signed.">
 <link rel="canonical" href="https://capfolder.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Capfolder — The free cap table app, from first idea to first raise">
+<meta property="og:description" content="Free, open-source cap table app for early-stage founders: split equity with your cofounders, issue your first SAFE, get it signed.">
+<meta property="og:url" content="https://capfolder.com/">
+<meta property="og:image" content="https://capfolder.com/img/og-home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <!-- docs/11: cookieless visits, referrers and button clicks (data-umami-event), no banner. Umami Cloud site for capfolder.com. -->
 <script defer src="/stats/script.js" data-host-url="/stats" data-website-id="b6219e39-5b52-4856-a3aa-e587d7a38d92"></script>
 <script defer src="/track.js"></script>
@@ -730,6 +738,7 @@ a.art:hover{border-color:#C9DECF;transform:translateY(-2px);box-shadow:0 18px 30
   <footer class="wrap" style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding-top: 28px; padding-bottom: 44px; font-size: 14px; line-height: 1.55; color: #5B606B">
     <span style="flex: 1 1 360px; max-width: 62ch">Capfolder · AGPL-3.0 · not affiliated with Pulley or Carta<br>Capfolder is software, not a law firm. It does not give legal, tax or financial advice. Templates come from public sources such as Y Combinator and are provided as is. Have a lawyer review your documents.</span>
     <span style="display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 8px 18px; flex: 1 1 360px"><a href="https://github.com/MKBSP/capfolder" data-umami-event="github">GitHub</a><a href="/help/">Help</a><a href="/features/">Features</a><a href="/blog/">Blog</a><a href="/compare/pulley/">Pulley alternative</a><a href="/compare/carta/">Carta alternative</a><a href="/roadmap/">Roadmap</a><a href="/#thanks">Acknowledgements</a><a href="/#privacy">Privacy</a><a href="https://checkout.revolut.com/pay/5f256b0e-5234-478c-b512-e92228c101df" data-umami-event="donate">Buy me a coffee</a><button type="button" class="linkbtn" data-talk data-umami-event="book-call-footer" style="color: #1F6F4A">Book a call</button><a href="mailto:privacy@capfolder.com">Privacy contact</a></span>
+    <a href="https://indietorch.com/p/capfolder" title="Featured on Indie Torch" style="flex-basis: 100%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://indietorch.com/assets/badge-dark.svg"><img src="https://indietorch.com/assets/badge-light.svg" alt="Featured on Indie Torch" width="220" height="54" loading="lazy"></picture></a>
   </footer>
 </div>
 
@@ -761,7 +770,7 @@ a.art:hover{border-color:#C9DECF;transform:translateY(-2px);box-shadow:0 18px 30
     { tag: "Unicorn", val: "$1B", foot: "The records were right from day one.", own: { jobs: 21.1, woz: 15.8, pool: 6, cfo: 4.2, bill: 3.4, seed: 16.8, a: 17.7, b: 15 },
       rows: [["jobs", "Steve Jobs", "Common"], ["woz", "Steve Wozniak", "Common"], ["pool+cfo", "Team", "options"], ["bill+seed", "SAFE investors", "Preferred"], ["a", "Series A", "Preferred"], ["b", "Series B", "Preferred"]] },
   ];
-  S.forEach((s, n) => { s.ms = n === S.length - 1 ? 8000 : 6000; });
+  S.forEach((s, n) => { s.ms = n === S.length - 1 ? 5500 : 4000; });
   var root = document.getElementById("grow");
   var chips = root.querySelectorAll(".chip");
   var segs = {}; root.querySelectorAll(".seg").forEach((c) => { segs[c.dataset.k] = c; });

@@ -9,7 +9,7 @@ Pick your AI:
 - **Claude Code:** `/plugin marketplace add MKBSP/capfolder`, then `/plugin install capfolder@capfolder`
 - **Codex:** `codex mcp add capfolder -- npx -y capfolder mcp`
 - **Gemini CLI:** `gemini extensions install https://github.com/MKBSP/capfolder`
-- **Claude Desktop:** download `capfolder.mcpb` from the [latest capfolder release](https://github.com/MKBSP/capfolder/releases) and double-click it
+- **Claude Desktop:** download [`capfolder.mcpb`](https://capfolder.com/claude.mcpb) and double-click it
 
 Or run `npx capfolder install` to set up whichever of Claude Code, Codex, Gemini CLI and Cursor it finds. Needs Node 22 or later.
 

@@ -752,3 +752,30 @@ ol.steps li {
   margin: 0 20px 20px;
   color: #3a3e46;
 }
+/* /guides: full-width illustrations and to-do checklists */
+.gwide {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 20px 0;
+  border-radius: 12px;
+}
+.todo {
+  list-style: none;
+  padding: 0;
+}
+.todo li {
+  padding-left: 30px;
+  position: relative;
+  margin: 6px 0;
+}
+.todo li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.25em;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #1f6f4a;
+  border-radius: 4px;
+}

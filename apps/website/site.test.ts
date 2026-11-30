@@ -283,6 +283,13 @@ const sitePages = () =>
     }),
   ].sort();
 
+test("every page has a share image (else Facebook picks a random logo from the page)", () => {
+  for (const p of sitePages()) {
+    const img = read(p).match(/<meta property="og:image" content="https:\/\/capfolder\.com\/([^"]+)"/)?.[1];
+    expect([p, !!img && existsSync(new URL(`./${img}`, import.meta.url))]).toEqual([p, true]);
+  }
+});
+
 test("every page carries the shared nav from _nav.fragment, with its section marked", () => {
   const shared = read("_nav.fragment").trim();
   for (const p of sitePages()) {
