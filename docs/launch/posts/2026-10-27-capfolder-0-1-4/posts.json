@@ -223,7 +223,8 @@
         }
       ],
       "notes": [],
-      "auto": true
+      "auto": true,
+      "autoError": "Substack HTTP 403 on /comment/feed (not JSON, likely Cloudflare)"
     },
     {
       "id": "dd-vikings-1",

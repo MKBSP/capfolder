@@ -106,6 +106,8 @@ def auto_loop():
             last_login = time.time()
             try:
                 check_logins()
+                if None in logins.values():
+                    last_login -= LOGIN_EVERY - 300  # a check failed (offline?): try again in 5 minutes
             except Exception as e:
                 print("login check:", e)
         time.sleep(60)
@@ -231,5 +233,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8812
     threading.Thread(target=auto_loop, daemon=True).start()
+    # While the canvas runs on the charger, the Mac doesn't sleep (the screen still can), so posts go out on time.
+    subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())])
     print(f"Launch canvas: http://127.0.0.1:{port}/")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

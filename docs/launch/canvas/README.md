@@ -9,7 +9,8 @@ python3 docs/launch/canvas/server.py        # then open http://127.0.0.1:8812/
 ```
 Keep it running: it posts scheduled posts, checks your logins every 6 hours, and picks up new
 articles. If your Mac sleeps, posts that couldn't go out retry every 5 minutes once you're back
-online.
+online. If the canvas was off (laptop shut), missed posts queue up and go out when it's back:
+oldest first, one every 10 minutes, and never two in the same channel on the same day.
 
 ## What lives where
 | File | What it is |

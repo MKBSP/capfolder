@@ -27,8 +27,9 @@ ROOT = Path(os.environ.get("CANVAS_ROOT") or Path(__file__).resolve().parents[3]
 POSTS = ROOT / "docs/launch/posts"
 STATE = Path.home() / ".capfolder-launch"
 DD_API = "https://api.daily.dev/graphql"
-# Auto posts that are later than this (canvas was off) wait for a human instead.
-LATE = timedelta(hours=6)
+# Auto posts later than this (canvas was off) are caught up: one at a time, CATCHUP apart, one per channel per day.
+LATE = timedelta(minutes=15)
+CATCHUP = timedelta(minutes=10)
 # Seconds posts.json must sit unedited before posts are scheduled ahead of time.
 QUIET = 600
 # Wait this long before retrying a post that failed for lack of a connection.
@@ -407,7 +408,7 @@ def logins():
         try:
             out[name] = ok()
         except Exception:
-            out[name] = False
+            out[name] = None  # couldn't check (offline, just woke up): unknown, not logged out
     return out
 
 
@@ -477,11 +478,17 @@ def post(blog, pid, dry=False):
 def due(now=None):
     """(blog, post) pairs to auto-publish now. Posts need "auto" on, still to do, and a time.
     In daily.dev squads you can post in, and for Substack articles, the post is scheduled on that site for its time as soon as it's ready.
-    Squads needing approval, Indie Hackers and Substack Notes can't schedule, so those go out at their time, not more than LATE after it."""
+    Squads needing approval, Indie Hackers and Substack Notes can't schedule, so those go out at their time.
+    Missed posts (more than LATE late: the laptop was off) queue up and go out one per run, CATCHUP apart,
+    and not in a channel that already got a post that day."""
     access = {c["id"]: c.get("access") for c in json.loads((ROOT / "docs/launch/channels.json").read_text())}
-    out = []
-    for f in sorted(POSTS.glob("*/posts.json")):
-        data = json.loads(f.read_text())
+    files = [(f, json.loads(f.read_text())) for f in sorted(POSTS.glob("*/posts.json"))]
+    posted = [p for _, d in files for p in d["posts"] if p.get("postedAt")]
+    last = max((datetime.fromisoformat(p["postedAt"].replace("Z", "+00:00")) for p in posted), default=None)
+    out, missed = [], []
+    for f, data in files:
+        if data.get("archived"):
+            continue
         tz = ZoneInfo(data.get("tz") or "Europe/Lisbon")
         t = now or datetime.now(tz)
         # ponytail: whole-file quiet time, so a half-typed post isn't scheduled; per-post edit times if this gets in the way.
@@ -496,6 +503,10 @@ def due(now=None):
             ahead = (s == "dailydev" and a == "post" and p.get("title") or p["channel"] == "substack") and when > t and quiet and p.get("text")
             if ahead or when <= t < when + LATE:
                 out.append((f.parent.name, p["id"]))
+            elif when <= t and not any(x["channel"] == p["channel"] and datetime.fromisoformat(x["postedAt"].replace("Z", "+00:00")).astimezone(tz).date() == t.date() for x in posted):
+                missed.append((when, f.parent.name, p["id"]))
+    if missed and not (last and t - last < CATCHUP):
+        out.append(min(missed)[1:])  # oldest missed post first
     return out
 
 

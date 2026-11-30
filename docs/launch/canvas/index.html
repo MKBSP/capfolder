@@ -184,7 +184,8 @@ function flash(msg) { const n = $('#banner'); n.textContent = msg; n.style.displ
 function render() { renderBar(); renderCanvas(); renderDrawer(); renderAttend(); }
 
 function renderBar() {
-  fill($('#blogSel'), ...S.blogs.map((b) => el('option', { value: b.id, textContent: b.data.title, selected: b.id === S.cur })));
+  const order = [...live(), ...S.blogs.filter((b) => b.data.archived)];
+  fill($('#blogSel'), ...order.map((b) => el('option', { value: b.id, textContent: b.data.title + (b.data.archived ? ' · archived' : ''), selected: b.id === S.cur })));
   const b = blog(); if (!b) return;
   const used = new Set(b.data.posts.map((p) => p.channel)), groups = {};
   S.chList.filter((c) => !used.has(c.id)).forEach((c) => (groups[c.group] ??= []).push(c));
@@ -541,6 +542,8 @@ function renderDrawer() {
       el('span', { className: 'grow' }), del));
 }
 
+// Archived articles are old news: hidden from Attend first, and nothing in them auto-posts.
+const live = () => S.blogs.filter((b) => !b.data.archived);
 function renderBlogDrawer(b, d, close) {
   const planned = b.data.posts.filter((p) => p.planned), x = b.data, set = (k) => (e) => { x[k] = e.target.value; save(b); renderBar(); renderCanvas(); };
   fill(d,
@@ -556,13 +559,16 @@ function renderBlogDrawer(b, d, close) {
     planned.length ? el('button', { className: 'btn primary', textContent: `Approve plan: auto-publish ${planned.length} posts`, onclick: () => {
       planned.forEach((p) => { p.auto = true; delete p.planned; }); save(b); flash(`${planned.length} posts will publish at their times.`); render(); } }) : null,
     el('div', { className: 'row', style: 'margin-top:8px' }, el('button', { className: 'btn', disabled: b.planning, textContent: b.planning ? 'Planning… (a few minutes)' : 'Plan posts for this article', onclick: async () => {
-      const r = await fetch('/api/plan/' + b.id, { method: 'POST' }); b.planning = r.ok; flash(r.ok ? 'Claude is planning. The posts appear here when it is done.' : 'Plan failed: ' + (await r.text())); render(); } })));
+      const r = await fetch('/api/plan/' + b.id, { method: 'POST' }); b.planning = r.ok; flash(r.ok ? 'Claude is planning. The posts appear here when it is done.' : 'Plan failed: ' + (await r.text())); render(); } })),
+    el('label', {}, 'No longer of interest?'),
+    el('div', { className: 'row' }, el('button', { className: 'btn', textContent: x.archived ? 'Bring back' : 'Archive this article', onclick: () => {
+      x.archived = !x.archived; save(b); flash(x.archived ? 'Archived: off Attend first, nothing in it posts.' : 'Back on Attend first.'); render(); } })));
 }
 
 // ---------- attend first ----------
 function renderAttend() {
   const now = Date.now(), all = [];
-  S.blogs.forEach((b) => b.data.posts.forEach((p) => { if (p.status === 'todo' && p.when) all.push({ b, p, t: new Date(p.when).getTime() }); }));
+  live().forEach((b) => b.data.posts.forEach((p) => { if (p.status === 'todo' && p.when) all.push({ b, p, t: new Date(p.when).getTime() }); }));
   all.sort((a, z) => a.t - z.t);
   // A thread (same channel, same minute) is one thing to do.
   const grouped = [];
@@ -578,7 +584,8 @@ function renderAttend() {
       el('span', { className: 'mute', style: 'font-weight:400', textContent: over.length ? `${over.length} overdue` : todayL.length ? `${todayL.length} today` : 'all clear' }),
       el('span', { style: 'flex:1' }), notif, el('button', { className: 'mini', textContent: S.attendMin ? '▸' : '▾', onclick: () => { S.attendMin = !S.attendMin; renderAttend(); } })),
     el('div', { className: 'list' }, ...warnings(), stepCard(),
-      over.length ? el('h4', { textContent: 'Overdue' }) : null, ...over.map(item),
+      over.length ? el('h4', { className: 'row' }, el('span', { className: 'grow', textContent: 'Overdue' }), el('button', { className: 'mini', title: 'Mark every overdue post skipped', textContent: 'Skip all', onclick: () => {
+        over.forEach((x) => all.filter((y) => y.b === x.b && y.p.channel === x.p.channel && y.t === x.t).forEach((y) => { y.p.status = 'skip'; })); new Set(over.map((x) => x.b)).forEach(save); render(); } })) : null, ...over.map(item),
       todayL.length ? el('h4', { textContent: 'Later today' }) : null, ...todayL.map(item),
       next.length ? el('h4', { textContent: 'Next 7 days' }) : null, ...next.map(item),
       all.length ? null : el('p', { className: 'mute', textContent: 'Nothing scheduled. Give posts a date to see them here.' })));
@@ -587,12 +594,17 @@ function renderAttend() {
 // ---------- what needs you: logins, the Notes queue, and the next post you do by hand ----------
 const SITE = { dailydev: 'daily.dev', indiehackers: 'Indie Hackers', substack: 'Substack' };
 function warnings() {
-  const out = Object.entries(S.logins || {}).filter(([, ok]) => !ok).map(([k]) => el('div', { className: 'warn' },
+  const out = Object.entries(S.logins || {}).filter(([, ok]) => ok === false).map(([k]) => el('div', { className: 'warn' },
     el('span', { textContent: `Not logged in to ${SITE[k]}, so its posts will fail.` }),
     el('button', { className: 'btn', textContent: 'Log in', onclick: async () => { await fetch('/api/login/' + k, { method: 'POST' }); flash(`A ${SITE[k]} window opened. Log in, then close it.`); } })));
-  const notes = S.blogs.flatMap((b) => b.data.posts).filter((p) => p.channel === 'substack-notes' && p.status === 'todo' && p.when && new Date(p.when) > Date.now()).length;
+  const notes = live().flatMap((b) => b.data.posts).filter((p) => p.channel === 'substack-notes' && p.status === 'todo' && p.when && new Date(p.when) > Date.now()).length;
   if (notes < 3) out.push(el('div', { className: 'warn' }, el('span', { textContent: `${notes} Substack Note${notes === 1 ? '' : 's'} queued. Keep at least 3: plan an article, or add Notes.` })));
-  return out;
+  // × hides a warning until tomorrow
+  return out.filter((w) => store.get('hide:' + w.textContent) !== today()).map((w) => {
+    const key = 'hide:' + w.textContent;
+    w.append(el('button', { className: 'mini', title: 'Hide until tomorrow', textContent: '×', onclick: () => { store.set(key, today()); renderAttend(); } }));
+    return w;
+  });
 }
 
 const canAuto = (p) => S.ch[p.channel]?.group === 'daily.dev' || AUTO.has(p.channel);
@@ -601,7 +613,7 @@ const LINK = /https:\/\/(?:x|twitter)\.com\/\w+\/status\/\d+|https:\/\/(?:www\.)
 // Posts you do by hand, by time, then in file order so a thread comes in order.
 function steps() {
   const out = [];
-  S.blogs.forEach((b) => b.data.posts.forEach((p, i) => { if (p.status === 'todo' && p.when && !canAuto(p)) out.push({ b, p, i, t: new Date(p.when).getTime() }); }));
+  live().forEach((b) => b.data.posts.forEach((p, i) => { if (p.status === 'todo' && p.when && !canAuto(p)) out.push({ b, p, i, t: new Date(p.when).getTime() }); }));
   return out.sort((a, z) => a.t - z.t || a.i - z.i);
 }
 S.stepUrl = {};
@@ -648,7 +660,7 @@ addEventListener('focus', async () => {
 const notified = new Set();
 function tick() {
   if (S.blogs.some((b) => b.planning)) load(); // pick up Claude's plan when it lands
-  S.blogs.forEach((b) => b.data.posts.forEach((p) => {
+  live().forEach((b) => b.data.posts.forEach((p) => {
     if (p.status !== 'todo' || !p.when || new Date(p.when) > new Date()) return;
     const key = `${b.id}|${p.id}|${p.when}`;
     if (notified.has(key)) return;
