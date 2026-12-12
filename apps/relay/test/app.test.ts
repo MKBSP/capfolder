@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createApp, filePlans, type MailExtra } from "../src/app.ts";
+import { createApp, filePlans, type MailExtra, type SendCounts } from "../src/app.ts";
 import { makeToken } from "../src/auth.ts";
 import { fakeDocumenso } from "../src/fake-documenso.ts";
 
@@ -236,6 +236,21 @@ describe("plans: free accounts 5 a month, pro unlimited", () => {
     for (let i = 0; i < 15; i++) expect((await send(app, "Pro@Acme.example")).status).toBe(201);
     for (let i = 0; i < 5; i++) await send(app, "free@acme.example");
     expect((await send(app, "free@acme.example")).status).toBe(429);
+  });
+  test("the counts survive a restart (Cloud Run stops idle instances)", async () => {
+    let stored: SendCounts | null = null;
+    const counts = {
+      load: () => stored,
+      save: (c: SendCounts) => {
+        stored = structuredClone(c);
+      },
+    };
+    const before = setup({ counts, limits: { totalPerDay: 7 } });
+    for (let i = 0; i < 5; i++) await send(before.app, "restart@acme.example");
+    const after = setup({ counts, limits: { totalPerDay: 7 } });
+    expect((await send(after.app, "restart@acme.example")).status).toBe(429); // the month's 5 came along
+    for (let i = 0; i < 2; i++) expect((await send(after.app, `o${i}@acme.example`)).status).toBe(201);
+    expect((await send(after.app, "late@acme.example")).status).toBe(429); // and the day's total
   });
   test("plans file: edits are picked up, a missing or broken file means everyone is free", async () => {
     const { mkdtempSync, writeFileSync, utimesSync } = await import("node:fs");

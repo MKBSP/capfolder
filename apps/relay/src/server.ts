@@ -1,6 +1,6 @@
 // Runs the relay on Node. Config is env only (docs/05): DOCUMENSO_URL, DOCUMENSO_API_TOKEN, RELAY_SECRET, SMTP_*.
 
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { serve } from "@hono/node-server";
@@ -29,6 +29,8 @@ const mail = createTransport({
 const from = env("SMTP_FROM", dev ? "Capfolder <signing@capfolder.local>" : undefined);
 const secret = env("RELAY_SECRET", dev ? "dev-only-secret-change-me" : undefined);
 if (!dev && secret.length < 32) throw new Error("RELAY_SECRET must be at least 32 characters");
+const countsFile = process.env.COUNTS_FILE ?? "data/counts.json";
+mkdirSync(dirname(countsFile), { recursive: true });
 
 const app = createApp({
   documenso,
@@ -46,6 +48,24 @@ const app = createApp({
   plan: filePlans(process.env.RELAY_PLANS_FILE ?? "data/plans.json"),
   // kill switch without a restart: create this file to stop new envelopes, delete it to resume
   paused: () => existsSync(process.env.PAUSE_FILE ?? "data/PAUSED"),
+  // fair-use counts in a file (on Cloud Run, data/ is a Cloud Storage bucket), so restarts keep them.
+  // ponytail: one writer only (Cloud Run max-instances=1); a database if the relay ever runs twice
+  counts: {
+    load: () => {
+      try {
+        return JSON.parse(readFileSync(countsFile, "utf8"));
+      } catch {
+        return null; // no file yet, or a write cut short: counting starts over
+      }
+    },
+    save: (c) => {
+      try {
+        writeFileSync(countsFile, JSON.stringify(c));
+      } catch (e) {
+        console.error("couldn't save the send counts:", e); // the send still goes; a restart would forget it
+      }
+    },
+  },
   // ponytail: one JSON line per ping in a file (PING_FILE); move to Postgres if the counts ever need queries
   recordPing: async (row) => {
     const file = process.env.PING_FILE ?? "data/pings.jsonl";
@@ -74,5 +94,9 @@ const hourly = () =>
   purge(documenso, () => Date.now())
     .then((n) => n && console.log(`purged ${n} old envelopes`))
     .catch((e) => console.error("purge failed:", e));
-setInterval(hourly, 3600e3);
-hourly();
+// On Cloud Run the job "purge" runs src/purge.ts daily instead (PURGE_TIMER=off): a stopped instance never fires
+// a timer, and purging at every cold start would wake Documenso each time.
+if (process.env.PURGE_TIMER !== "off") {
+  setInterval(hourly, 3600e3);
+  hourly();
+}

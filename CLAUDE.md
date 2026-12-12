@@ -44,6 +44,7 @@ Capfolder's Google Cloud belongs to **madskbsp@gmail.com**, gcloud configuration
 - Never run `gcloud config configurations activate` or `gcloud auth application-default login`: both change what the work projects use.
 - Before any deploy, check that `gcloud config list --configuration=capfolder` shows madskbsp@gmail.com.
 - A hook (`~/.claude/hooks/gcloud-guard.sh`) blocks unpinned gcloud commands that mention capfolder.
+- Signing (relay + Documenso) runs there, in project `capfolder-signing`: deploy with `apps/relay/cloud.sh`, details in `apps/relay/HOSTING.md`.
 
 ## Marked items
 `[verify]` means a detail is not yet confirmed (an API flag, an endpoint name, an export column). Check the official docs or real files before relying on it, then remove the marker.

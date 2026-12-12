@@ -1,0 +1,5 @@
+# cloud.sh uploads this folder to Cloud Build. The image needs only package.json and src (see Dockerfile);
+# docker/ holds the laptop's secrets (.host) and must never be uploaded.
+docker/
+node_modules/
+test/

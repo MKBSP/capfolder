@@ -23,6 +23,15 @@ export interface RelayDeps {
   plan?(email: string): "free" | "pro";
   /** Kill switch: true stops new envelopes; status, downloads and reminders keep working. */
   paused?(): boolean;
+  /** Keeps the fair-use counts across restarts (Cloud Run stops idle instances). Default: memory only. */
+  counts?: { load(): Partial<SendCounts> | null; save(c: SendCounts): void };
+}
+
+/** What the fair-use limits have counted so far. */
+export interface SendCounts {
+  month: string; // "2026-12": `sent` holds this month's sends per account (by emailKey)
+  sent: Record<string, number>;
+  day: number[]; // when each relay-wide send of the last 24 hours went out (limits.totalPerDay)
 }
 
 export interface MailExtra {
@@ -188,32 +197,41 @@ export function createApp(d: RelayDeps) {
   const startPerIp = new Limit(20, 3600e3, d.now);
   const verifyPerIp = new Limit(60, 3600e3, d.now);
   const perEmail = d.limits?.perEmailPerMonth ?? 5;
-  // ponytail: counts live in memory, so a relay restart resets them; persist them when billing arrives
-  const sent = new Map<string, { month: string; n: number }>();
-  let sentMonth = "";
+  // saved after every counted send (d.counts), so a restart doesn't reset anyone's limit
+  const counts: SendCounts = { month: "", sent: {}, day: [], ...d.counts?.load() };
   /** Counts one send for a free account; the refusal message, or null when it may go. */
   const overLimit = (raw: string): string | null => {
     const email = raw.trim().toLowerCase();
     if (d.plan?.(email) === "pro") return null;
     const now = new Date(d.now());
     const month = now.toISOString().slice(0, 7);
-    if (month !== sentMonth) {
-      sent.clear(); // last month's counts are dead weight: the map only ever holds this month's senders
-      sentMonth = month;
+    if (month !== counts.month) {
+      counts.sent = {}; // last month's counts are dead weight: only this month's senders are kept
+      counts.month = month;
     }
     const key = emailKey(email);
-    const x = sent.get(key);
-    const n = x?.month === month ? x.n : 0;
+    const n = counts.sent[key] ?? 0;
     if (n >= perEmail) {
       const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
       const on = next.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
       return `That's ${perEmail} signing requests this month, the free limit. It resets on ${on}. Pro has no limit.`;
     }
-    sent.set(key, { month, n: n + 1 });
+    counts.sent[key] = n + 1;
+    d.counts?.save(counts);
     return null;
   };
   // the total keeps a hosted relay under its email provider's daily quota (~5 emails per envelope)
-  const sendsTotal = d.limits?.totalPerDay ? new Limit(d.limits.totalPerDay, 864e5, d.now) : null;
+  const totalPerDay = d.limits?.totalPerDay;
+  /** Counts one send against the relay-wide total of the last 24 hours; false when that's full. */
+  const underTotal = (): boolean => {
+    if (!totalPerDay) return true;
+    const t = d.now();
+    counts.day = counts.day.filter((x) => t - x < 864e5);
+    if (counts.day.length >= totalPerDay) return false;
+    counts.day.push(t);
+    d.counts?.save(counts);
+    return true;
+  };
   const pingsPerIp = new Limit(30, 3600e3, d.now);
   // Anyone can post a ping, so fake installs are bounded: 3 install ids per network and 50,000 rows per day.
   // ponytail: in memory, reset daily; a restart resets it too (the proxy's rate limit is the outer fence)
@@ -356,7 +374,7 @@ export function createApp(d: RelayDeps) {
         return c.json({ error: "Sending is paused on the signing service. Try again later." }, 503);
       const over = overLimit(c.get("email"));
       if (over) return c.json({ error: over }, 429);
-      if (sendsTotal && !sendsTotal.take("all"))
+      if (!underTotal())
         return c.json(
           {
             error:
@@ -472,7 +490,7 @@ export function createApp(d: RelayDeps) {
         return c.json({ error: "Sending is paused on the signing service. Try again later." }, 503);
       const over = overLimit(me);
       if (over) return c.json({ error: over }, 429);
-      if (sendsTotal && !sendsTotal.take("all"))
+      if (!underTotal())
         return c.json({ error: "The signing service is at today's limit. Try again tomorrow." }, 429);
       const title = (meta.title ?? "document").trim().slice(0, 120);
       const company = (meta.company ?? "The company").trim().slice(0, 120);
