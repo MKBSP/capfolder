@@ -39,6 +39,9 @@ after changing Documenso's version or settings.
 **Domains:** Cloud Run domain mappings point both names at `ghs.googlehosted.com`. In Cloudflare they're CNAMEs set
 to **DNS only** (grey cloud): Google issues the certificates and needs to see the real client IP. The relay's per-IP
 limits use the last `X-Forwarded-For` hop, which Google sets; tested Dec 12 with spoofed headers.
+If a certificate stays "pending" after DNS is right, Google may be on a 24-hour retry: delete and recreate the
+mapping (`gcloud beta run domain-mappings delete/create --domain=… --region=europe-west1 --configuration=capfolder`).
+Done on Dec 14; both certificates arrived within 30 minutes.
 
 **Known limits:**
 - Login codes and per-IP limits live in memory. When an idle instance stops, they reset: an unused code has to be
@@ -46,8 +49,9 @@ limits use the last `X-Forwarded-For` hop, which Google sets; tested Dec 12 with
 - Fair-use counts (`data/counts.json`) survive restarts. That's why the relay runs one instance at most.
 - Uploaded PDFs live in Postgres, which has 1 GB on the free plan. Envelopes are deleted after 7 to 30 days.
 
-### Moving from the laptop (one time)
-Signing is offline for about 30 to 60 minutes, mostly while Google issues the certificates.
+### Moving from the laptop (one time, done Dec 13–14, 2026)
+Signing is offline for about 30 to 60 minutes, mostly while Google issues the certificates. The laptop's database
+volume (`capfolder-signing_database`) is kept as a backup of the state at the move.
 1. On the laptop, stop everything except the database:
    `docker compose --env-file .host/host.env -f compose.host.yml --profile tunnel stop tunnel relay documenso`
 2. Copy the database into Neon:
